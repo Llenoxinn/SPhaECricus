@@ -28,3 +28,9 @@ test('AC-7: a criterion with no test commit is listed as missing with a Fix', ()
   assert.match(r.out, /missing.*AC-2/i);
   assert.match(r.out, /Fix: write a failing test for AC-2, commit it as test\(AC-2\): \.\.\., then make it pass\./);
 });
+
+test('AC-8: a test commit for a criterion the spec does not have is named as unknown', () => {
+  const r = proof(featureRepo(['test(AC-1): first', 'test(AC-2): second', 'test(AC-9): stray']));
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /unknown.*AC-9/i);
+});
