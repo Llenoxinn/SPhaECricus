@@ -1,6 +1,7 @@
 // SPhaECricus checks per git hook. Each returns a list of { message, fix }.
 // Git data and file contents are input only: never passed to a shell.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { checkSpec } from '../lib/spec.mjs';
 
 const MB = 1024 * 1024;
@@ -88,6 +89,40 @@ function preCommit() {
   return problems;
 }
 
+const SUBJECT = /^(feat|fix|docs|test|refactor|chore)(\([^()\s]+\))?!?: \S/;
+const GIT_MADE = /^(Merge |Revert "|(fixup|squash|amend)! )/;
+const AI_TRAILER = /^co-authored-by:.*\b(claude|anthropic|antigravity|gemini|copilot|cursor|codex|openai|chatgpt|gpt)\b/im;
+
+function readMessage(file) {
+  const text = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
+  const cut = text.indexOf('\n# ------------------------ >8 ------------------------');
+  return (cut >= 0 ? text.slice(0, cut) : text)
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
+    .trim();
+}
+
+function commitMsg({ args }) {
+  const message = readMessage(args[0]);
+  const subject = message.split('\n')[0];
+  const problems = [];
+  if (!GIT_MADE.test(subject) && !SUBJECT.test(subject)) {
+    problems.push({
+      message: `subject is not a Conventional Commit: "${subject}"`,
+      fix: 'start it with feat:, fix:, docs:, test:, refactor: or chore:, with an optional (scope), e.g. "fix(auth): handle empty email".',
+    });
+  }
+  if (AI_TRAILER.test(message)) {
+    problems.push({
+      message: 'the message has a Co-Authored-By trailer for an AI tool',
+      fix: 'delete that trailer line; commits carry no tool attribution.',
+    });
+  }
+  return problems;
+}
+
 export const checks = {
   'pre-commit': preCommit,
+  'commit-msg': commitMsg,
 };
