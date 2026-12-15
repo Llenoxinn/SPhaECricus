@@ -30,3 +30,20 @@ test('AC-3: a draft spec over 15 criteria fails with a split Fix; 15 is fine', (
   const ok = spx(['check-spec', write(dir, 'ok/spec.md', spec({ status: 'draft', acs: 15 }))]);
   assert.equal(ok.code, 0, ok.out);
 });
+
+test('AC-4: broken specs fail and name the problem', () => {
+  const dir = tmp();
+  const cases = [
+    ['missing section', spec().replace('## Out of scope', '## Later'), /Out of scope/i],
+    ['repeated ID', spec({ extra: '- AC-2: Given again, when y, then z.' }), /AC-2/],
+    ['malformed line', spec({ extra: '- AC3 Given no colon' }), /- AC3 Given no colon/],
+    ['triggers without threat model', spec({ triggers: 'auth' }), /Threat model/i],
+  ];
+  for (const [name, text, expect] of cases) {
+    const r = spx(['check-spec', write(dir, `${name}/spec.md`, text)]);
+    assert.equal(r.code, 1, `${name}: ${r.out}`);
+    assert.match(r.out, expect, name);
+  }
+  const withThreat = spx(['check-spec', write(dir, 'threat/spec.md', spec({ triggers: 'auth', threat: true }))]);
+  assert.equal(withThreat.code, 0, withThreat.out);
+});
