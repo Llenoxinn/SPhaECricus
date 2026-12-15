@@ -1,0 +1,11 @@
+{
+  "name": "sphaecricus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Spec-driven, test-first workflow for Claude Code and Antigravity",
+  "type": "module",
+  "bin": { "spx": "bin/spx.mjs" },
+  "scripts": { "test": "node --test test/" },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
