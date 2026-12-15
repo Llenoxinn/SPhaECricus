@@ -1,8 +1,9 @@
 // SPhaECricus checks per git hook. Each returns a list of { message, fix }.
 // Git data and file contents are input only: never passed to a shell.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { checkSpec } from '../lib/spec.mjs';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { checkSpec, parseSpec } from '../lib/spec.mjs';
 
 const MB = 1024 * 1024;
 const SPEC_PATH = /(^|\/)docs\/specs\/[^/]+\/spec\.md$/;
@@ -103,6 +104,29 @@ function readMessage(file) {
     .trim();
 }
 
+// A test(AC-n) commit on feat/<feature> must name a criterion in docs/specs/<feature>/spec.md.
+// Skipped in repos without docs/specs/ and on branches not named feat/<feature>.
+function proofAgainstSpec(id) {
+  const top = gitBuf(['rev-parse', '--show-toplevel']).toString('utf8').trim();
+  if (!existsSync(join(top, 'docs', 'specs'))) return [];
+  let branch = '';
+  try {
+    branch = gitBuf(['symbolic-ref', '--short', 'HEAD']).toString('utf8').trim();
+  } catch {
+    return [];
+  }
+  const feature = branch.match(/^feat\/(.+)$/)?.[1];
+  if (!feature) return [];
+  const rel = `docs/specs/${feature}/spec.md`;
+  const path = join(top, ...rel.split('/'));
+  if (!existsSync(path)) {
+    return [{ message: `${id} is claimed but ${rel} does not exist`, fix: `write and approve ${rel} first, or name the branch after its spec folder.` }];
+  }
+  const ids = parseSpec(readFileSync(path, 'utf8')).acs.map((a) => a.id);
+  if (ids.includes(id)) return [];
+  return [{ message: `${rel} has no ${id}`, fix: `use a criterion that exists (${ids.join(', ') || 'none yet'}), or add ${id} to the spec with approval first.` }];
+}
+
 function commitMsg({ args }) {
   const message = readMessage(args[0]);
   const subject = message.split('\n')[0];
@@ -113,6 +137,8 @@ function commitMsg({ args }) {
       fix: 'start it with feat:, fix:, docs:, test:, refactor: or chore:, with an optional (scope), e.g. "fix(auth): handle empty email".',
     });
   }
+  const proofId = subject.match(/^test\((AC-\d+)\):/)?.[1];
+  if (proofId) problems.push(...proofAgainstSpec(proofId));
   if (AI_TRAILER.test(message)) {
     problems.push({
       message: 'the message has a Co-Authored-By trailer for an AI tool',
