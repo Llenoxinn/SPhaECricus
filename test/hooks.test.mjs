@@ -39,3 +39,47 @@ test('AC-10: with sphaecricus.off no check runs, and the repo hook still runs', 
   assert.doesNotMatch(r.out, /pre-commit checks ran/);
   assert.match(r.out, /repo hook ran/);
 });
+
+test('AC-11: pre-commit refuses agent files, .env, big binaries, home paths and secrets, never printing the secret', async () => {
+  const { writeFileSync } = await import('node:fs');
+  const dir = repo({ hooks: true });
+  const ghToken = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+  const antKey = 'sk-ant-' + 'api03-abcdefghijklmnopqrstuvwxyz0123';
+  const aws = 'AKIA' + 'ABCDEFGHIJKLMNOP';
+  const pem = '-----BEGIN ' + 'RSA PRIVATE KEY-----';
+  const cases = [
+    ['AGENTS.md', 'rules\n'],
+    ['CLAUDE.md', 'rules\n'],
+    ['GEMINI.md', 'rules\n'],
+    ['docs/devlog.md', 'log\n'],
+    ['.claude/settings.json', '{}\n'],
+    ['.agents/workflows/x.md', 'x\n'],
+    ['.remember/now.md', 'x\n'],
+    ['.env', 'A=1\n'],
+    ['big.bin', Buffer.concat([Buffer.from([0]), Buffer.alloc(1024 * 1024 + 10, 1)])],
+    ['win.txt', 'see C:\\Users\\' + 'alice\\notes\n'],
+    ['mac.txt', 'see /Users/' + 'alice/notes\n'],
+    ['linux.txt', 'see /home/' + 'alice/notes\n'],
+    ['gh.txt', `token = ${ghToken}\n`],
+    ['ant.txt', `key=${antKey}\n`],
+    ['aws.txt', `id ${aws}\n`],
+    ['pem.txt', `${pem}\nabc\n`],
+  ];
+  for (const [file, content] of cases) {
+    write(dir, file, '');
+    writeFileSync(join(dir, file), content);
+    git(dir, 'add', '-f', file);
+    const r = commit(dir);
+    assert.notEqual(r.code, 0, `${file} was not refused:\n${r.out}`);
+    assert.ok(r.out.includes(file), `${file} not named:\n${r.out}`);
+    assert.match(r.out, /Fix: /, file);
+    for (const secret of [ghToken, antKey, aws, 'alice']) {
+      assert.ok(!r.out.includes(secret), `${file}: output leaked ${secret}`);
+    }
+    git(dir, 'rm', '-q', '--cached', file);
+  }
+  write(dir, 'ok.txt', 'placeholder C:\\Users\\<name> and ghp_... are fine\n');
+  git(dir, 'add', 'ok.txt');
+  const ok = commit(dir);
+  assert.equal(ok.code, 0, ok.out);
+});
