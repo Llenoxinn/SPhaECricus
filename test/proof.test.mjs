@@ -21,3 +21,10 @@ test('AC-6: every criterion with a test commit prints one line each and exits 0'
   assert.match(r.out, /^AC-1 [0-9a-f]{7,}/m);
   assert.match(r.out, /^AC-2 [0-9a-f]{7,}/m);
 });
+
+test('AC-7: a criterion with no test commit is listed as missing with a Fix', () => {
+  const r = proof(featureRepo(['test(AC-1): first']));
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /missing.*AC-2/i);
+  assert.match(r.out, /Fix: write a failing test for AC-2, commit it as test\(AC-2\): \.\.\., then make it pass\./);
+});
