@@ -49,7 +49,10 @@ There is no installer yet: it comes in v1b, with the agent hooks. To try the git
 
 ```bash
 git config core.hooksPath "<path to this repo>/git-hooks"
+SPHAECRICUS_TRACE=1 git commit --allow-empty -m "chore: try the hooks"
 ```
+
+The second command must print `sphaecricus: pre-commit checks ran`. If it does not, the hooks are off: git ignores a wrong hooks path without a warning. On Windows write the path as `C:/...`, not `/c/...`.
 
 To switch the checks off in a repo: `git config sphaecricus.off true`.
 
