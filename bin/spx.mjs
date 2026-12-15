@@ -29,7 +29,14 @@ function cmdProof(path) {
     return 1;
   }
   for (const p of r.proven) console.log(`${p.id} ${p.hashes.join(' ')}`);
-  return 0;
+  report(
+    r.missing.map((id) => ({
+      where: path,
+      message: `missing proof for ${id}`,
+      fix: `write a failing test for ${id}, commit it as test(${id}): ..., then make it pass.`,
+    })),
+  );
+  return r.missing.length ? 1 : 0;
 }
 
 const [cmd, arg] = process.argv.slice(2);
