@@ -21,3 +21,12 @@ test('AC-2: an approved spec with an OPEN: line fails with its line number and a
   assert.match(r.out, /:15: /);
   assert.match(r.out, /Fix: answer the question in the spec, delete the OPEN: line, then re-run\./);
 });
+
+test('AC-3: a draft spec over 15 criteria fails with a split Fix; 15 is fine', () => {
+  const dir = tmp();
+  const big = spx(['check-spec', write(dir, 'big/spec.md', spec({ status: 'draft', acs: 16 }))]);
+  assert.equal(big.code, 1, big.out);
+  assert.match(big.out, /Fix: split into two specs of at most 15 criteria each\./);
+  const ok = spx(['check-spec', write(dir, 'ok/spec.md', spec({ status: 'draft', acs: 15 }))]);
+  assert.equal(ok.code, 0, ok.out);
+});
