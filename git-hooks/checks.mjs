@@ -1,8 +1,10 @@
 // SPhaECricus checks per git hook. Each returns a list of { message, fix }.
 // Git data and file contents are input only: never passed to a shell.
 import { execFileSync } from 'node:child_process';
+import { checkSpec } from '../lib/spec.mjs';
 
 const MB = 1024 * 1024;
+const SPEC_PATH = /(^|\/)docs\/specs\/[^/]+\/spec\.md$/;
 
 const AGENT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']);
 const AGENT_DIRS = new Set(['.claude', '.agents', '.remember', '.cursor', '.codex', '.gemini']);
@@ -48,6 +50,11 @@ function preCommit() {
       continue;
     }
     const content = gitBuf(['show', `:${path}`]);
+    if (SPEC_PATH.test(path)) {
+      for (const p of checkSpec(content.toString('utf8')).problems) {
+        problems.push({ message: `${path}:${p.line ?? 1}: ${p.message}`, fix: p.fix });
+      }
+    }
     const binary = content.subarray(0, 8000).includes(0);
     if (binary) {
       if (content.length > MB) {
