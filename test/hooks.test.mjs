@@ -98,3 +98,23 @@ test('AC-12: pre-commit runs check-spec on a staged spec and refuses a broken on
   const good = commit(dir, 'docs(spec): add f');
   assert.equal(good.code, 0, good.out);
 });
+
+test('AC-13: commit-msg refuses non-conventional subjects and AI co-author trailers', () => {
+  const dir = repo({ hooks: true });
+  const tries = [
+    ['update stuff', false],
+    ['Feat: capital type', false],
+    ['feat: add login', true],
+    ['fix(auth): handle empty email', true],
+    ['chore!: drop node 18', true],
+    ['feat: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>', false],
+    ['feat: x\n\nCo-authored-by: Gemini <gemini@google.com>', false],
+    ['feat: x\n\nCo-Authored-By: Antigravity Agent <a@b.c>', false],
+    ['feat: x\n\nCo-Authored-By: Jane Doe <jane@example.com>', true],
+  ];
+  for (const [message, allowed] of tries) {
+    const r = gitTry(dir, ['commit', '-q', '--allow-empty', '-m', message]);
+    assert.equal(r.code === 0, allowed, `${JSON.stringify(message)}:\n${r.out}`);
+    if (!allowed) assert.match(r.out, /Fix: /, message);
+  }
+});
