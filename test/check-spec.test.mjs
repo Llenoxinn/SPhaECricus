@@ -47,3 +47,17 @@ test('AC-4: broken specs fail and name the problem', () => {
   const withThreat = spx(['check-spec', write(dir, 'threat/spec.md', spec({ triggers: 'auth', threat: true }))]);
   assert.equal(withThreat.code, 0, withThreat.out);
 });
+
+test('AC-5: shell-shaped text in a spec is never executed', async () => {
+  const { existsSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = tmp();
+  const hostile = [
+    '- AC-3: Given $(touch pwned1), when y, then z.',
+    '- AC-4: Given `touch pwned2`, when y, then z.',
+    '- AC-5: Given x; touch pwned3; echo, when y, then z.',
+  ].join('\n');
+  const r = spx(['check-spec', write(dir, 'spec.md', spec({ extra: hostile }))], { cwd: dir });
+  assert.equal(r.code, 0, r.out);
+  for (const f of ['pwned1', 'pwned2', 'pwned3']) assert.equal(existsSync(join(dir, f)), false, f);
+});
