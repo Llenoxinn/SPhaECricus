@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { checkSpec } from '../lib/spec.mjs';
+import { proof } from '../lib/proof.mjs';
 
 const USAGE = 'usage: spx check-spec <spec.md> | spx proof <spec.md>';
 
@@ -21,8 +22,18 @@ function cmdCheckSpec(path) {
   return 0;
 }
 
+function cmdProof(path) {
+  const r = proof(readFileSync(path, 'utf8'));
+  if (r.error) {
+    report([{ where: path, message: r.error, fix: r.fix }]);
+    return 1;
+  }
+  for (const p of r.proven) console.log(`${p.id} ${p.hashes.join(' ')}`);
+  return 0;
+}
+
 const [cmd, arg] = process.argv.slice(2);
-const commands = { 'check-spec': cmdCheckSpec };
+const commands = { 'check-spec': cmdCheckSpec, proof: cmdProof };
 if (!commands[cmd] || !arg) {
   console.error(USAGE);
   process.exit(2);
