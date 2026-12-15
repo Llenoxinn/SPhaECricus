@@ -36,7 +36,14 @@ function cmdProof(path) {
       fix: `write a failing test for ${id}, commit it as test(${id}): ..., then make it pass.`,
     })),
   );
-  return r.missing.length ? 1 : 0;
+  report(
+    r.unknown.map((id) => ({
+      where: path,
+      message: `unknown criterion ${id}: a commit claims to prove it but the spec has no ${id}`,
+      fix: `add ${id} to the spec (with approval), or reword that commit subject to the right criterion.`,
+    })),
+  );
+  return r.missing.length || r.unknown.length ? 1 : 0;
 }
 
 const [cmd, arg] = process.argv.slice(2);
