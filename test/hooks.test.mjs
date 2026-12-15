@@ -83,3 +83,18 @@ test('AC-11: pre-commit refuses agent files, .env, big binaries, home paths and 
   const ok = commit(dir);
   assert.equal(ok.code, 0, ok.out);
 });
+
+test('AC-12: pre-commit runs check-spec on a staged spec and refuses a broken one', async () => {
+  const { spec } = await import('./helpers.mjs');
+  const dir = repo({ hooks: true });
+  write(dir, 'docs/specs/f/spec.md', spec({ extra: 'OPEN: not decided' }));
+  git(dir, 'add', '.');
+  const bad = commit(dir, 'docs(spec): add f');
+  assert.notEqual(bad.code, 0, bad.out);
+  assert.match(bad.out, /docs\/specs\/f\/spec\.md:15/);
+  assert.match(bad.out, /Fix: answer the question/);
+  write(dir, 'docs/specs/f/spec.md', spec());
+  git(dir, 'add', '.');
+  const good = commit(dir, 'docs(spec): add f');
+  assert.equal(good.code, 0, good.out);
+});
