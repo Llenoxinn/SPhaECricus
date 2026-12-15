@@ -118,3 +118,23 @@ test('AC-13: commit-msg refuses non-conventional subjects and AI co-author trail
     if (!allowed) assert.match(r.out, /Fix: /, message);
   }
 });
+
+test('AC-14: commit-msg refuses test(AC-n) when the branch spec has no AC-n; skipped without docs/specs', async () => {
+  const { spec } = await import('./helpers.mjs');
+  const dir = repo({ hooks: true });
+  write(dir, 'docs/specs/f/spec.md', spec());
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'docs(spec): add f');
+  git(dir, 'switch', '-q', '-c', 'feat/f');
+  const known = gitTry(dir, ['commit', '-q', '--allow-empty', '-m', 'test(AC-2): second']);
+  assert.equal(known.code, 0, known.out);
+  const unknown = gitTry(dir, ['commit', '-q', '--allow-empty', '-m', 'test(AC-7): stray']);
+  assert.notEqual(unknown.code, 0, unknown.out);
+  assert.match(unknown.out, /AC-7/);
+  assert.match(unknown.out, /Fix: /);
+
+  const plain = repo({ hooks: true });
+  git(plain, 'switch', '-q', '-c', 'feat/f');
+  const skipped = gitTry(plain, ['commit', '-q', '--allow-empty', '-m', 'test(AC-7): no specs here']);
+  assert.equal(skipped.code, 0, skipped.out);
+});
