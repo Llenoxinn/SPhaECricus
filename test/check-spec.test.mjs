@@ -12,3 +12,12 @@ test('AC-1: a valid approved spec prints OK and exits 0, with LF and CRLF', () =
     assert.match(r.out, new RegExp(`^OK ${p.replace(/\\/g, '\\\\')}`, 'm'));
   }
 });
+
+test('AC-2: an approved spec with an OPEN: line fails with its line number and a Fix', () => {
+  const dir = tmp();
+  const p = write(dir, 'spec.md', spec({ extra: 'OPEN: which branch is the base?' }));
+  const r = spx(['check-spec', p]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /:15: /);
+  assert.match(r.out, /Fix: answer the question in the spec, delete the OPEN: line, then re-run\./);
+});
