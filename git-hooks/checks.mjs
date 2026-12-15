@@ -148,7 +148,51 @@ function commitMsg({ args }) {
   return problems;
 }
 
+const isZero = (sha) => /^0+$/.test(sha);
+
+function defaultBranch(remote) {
+  try {
+    const ref = gitBuf(['symbolic-ref', `refs/remotes/${remote}/HEAD`]).toString('utf8').trim();
+    return ref.slice(`refs/remotes/${remote}/`.length);
+  } catch {
+    return 'main';
+  }
+}
+
+function isAncestor(older, newer) {
+  try {
+    gitBuf(['merge-base', '--is-ancestor', older, newer]);
+    return true;
+  } catch {
+    return false; // also when the remote commit is not in this clone
+  }
+}
+
+// stdin holds one "<local ref> <local sha> <remote ref> <remote sha>" line per pushed ref.
+function prePush({ args, input }) {
+  const main = defaultBranch(args[0]);
+  const problems = [];
+  for (const line of input.split('\n').filter(Boolean)) {
+    const [, localSha, remoteRef, remoteSha] = line.split(' ');
+    if (!remoteRef.startsWith('refs/heads/') || isZero(remoteSha)) continue;
+    const branch = remoteRef.slice('refs/heads/'.length);
+    if (branch === main) {
+      problems.push({
+        message: `this pushes straight to the default branch "${main}"`,
+        fix: 'push a <type>/<name> branch instead and open a pull request.',
+      });
+    } else if (!isZero(localSha) && !isAncestor(remoteSha, localSha)) {
+      problems.push({
+        message: `this push is not a fast-forward of "${branch}" and would overwrite commits on the remote`,
+        fix: `git fetch, then merge the remote "${branch}" into yours and push without force.`,
+      });
+    }
+  }
+  return problems;
+}
+
 export const checks = {
   'pre-commit': preCommit,
   'commit-msg': commitMsg,
+  'pre-push': prePush,
 };
