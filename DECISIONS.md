@@ -7,6 +7,7 @@ Why SPhaECricus works the way it does. Newest first. When an agent breaks a writ
 - **Red tests get their own commit.** A `test(AC-n)` commit holds only the failing test, and the code follows in the next commit. Why: the history then shows the test came first. Cost: those commits fail the suite, so only the tip of the branch has to be green.
 - **A test that passes at once needs a deliberate break.** AC-5 and AC-10 passed on arrival. Each was kept only after breaking the code made it fail, and the commit body says how.
 - **Broken rule: a red that failed for the wrong reason.** The first AC-11 test failed on a syntax error, because the shell that wrote the file dropped its backslashes, and it was committed before the output was read. It was corrected and the unpushed commit amended. `spx proof` cannot see this. If it happens again, make it a check.
+- **A wrong hooks path turns every check off without a warning.** In the spec's manual check, bad commits went through because `core.hooksPath` was written as `/c/...`, which Git for Windows ignores. The tests missed it because Node always gives them a `C:\...` path. The v1b installer must write the `C:/...` form, then make a trial commit to prove the hooks run.
 - **Skipped: the cross-model spec check.** The owner approved the v1a spec without it.
 
 ## 2026-12-15: design
