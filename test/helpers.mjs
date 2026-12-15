@@ -28,8 +28,8 @@ export function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 }
 
-export function gitTry(cwd, args, input) {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', input });
+export function gitTry(cwd, args, input, env = process.env) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', input, env });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
