@@ -27,3 +27,15 @@ test('AC-9: SPhaECricus checks run first, then the repo hook, whose failure fail
   assert.ok(ours >= 0, `our checks did not run:\n${r.out}`);
   assert.ok(theirs > ours, `repo hook did not run after ours:\n${r.out}`);
 });
+
+test('AC-10: with sphaecricus.off no check runs, and the repo hook still runs', () => {
+  const dir = repo({ hooks: true });
+  git(dir, 'config', 'sphaecricus.off', 'true');
+  repoHook(dir, 'pre-commit', 'echo "repo hook ran"');
+  write(dir, 'a.txt', 'hello\n');
+  git(dir, 'add', 'a.txt');
+  const r = commit(dir);
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /pre-commit checks ran/);
+  assert.match(r.out, /repo hook ran/);
+});
