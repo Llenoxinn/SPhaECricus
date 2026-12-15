@@ -1,6 +1,86 @@
 // SPhaECricus checks per git hook. Each returns a list of { message, fix }.
 // Git data and file contents are input only: never passed to a shell.
+import { execFileSync } from 'node:child_process';
+
+const MB = 1024 * 1024;
+
+const AGENT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']);
+const AGENT_DIRS = new Set(['.claude', '.agents', '.remember', '.cursor', '.codex', '.gemini']);
+const ENV_OK = new Set(['.env.example', '.env.sample', '.env.template']);
+
+const HOME_PATHS = [/\b[A-Za-z]:[\\/]Users[\\/][A-Za-z0-9._-]+/, /\/(?:Users|home)\/[A-Za-z0-9._-]+/];
+const SECRETS = [
+  ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
+  ['GitHub token', /\bghp_[A-Za-z0-9]{36}\b/],
+  ['Anthropic API key', /\bsk-ant-[A-Za-z0-9_-]{20,}/],
+];
+
+function gitBuf(args) {
+  return execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * MB });
+}
+
+function stagedFiles() {
+  return gitBuf(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'])
+    .toString('utf8')
+    .split('\0')
+    .filter(Boolean);
+}
+
+function agentFileReason(path) {
+  const parts = path.split('/');
+  const base = parts[parts.length - 1];
+  if (AGENT_NAMES.has(base) || path === 'docs/devlog.md' || path.endsWith('/docs/devlog.md')) return 'an agent file';
+  if (parts.slice(0, -1).some((p) => AGENT_DIRS.has(p))) return 'inside an agent folder';
+  if ((base === '.env' || base.startsWith('.env.')) && !ENV_OK.has(base)) return 'an env file';
+  return null;
+}
+
+function preCommit() {
+  const problems = [];
+  for (const path of stagedFiles()) {
+    const reason = agentFileReason(path);
+    if (reason) {
+      problems.push({
+        message: `${path} is ${reason} and must stay local`,
+        fix: `git rm --cached "${path}", and ignore it in ~/.config/git/ignore or .git/info/exclude (not .gitignore).`,
+      });
+      continue;
+    }
+    const content = gitBuf(['show', `:${path}`]);
+    const binary = content.subarray(0, 8000).includes(0);
+    if (binary) {
+      if (content.length > MB) {
+        problems.push({
+          message: `${path} is a binary over 1 MB`,
+          fix: `git rm --cached "${path}", or ask the owner first and commit it on its own.`,
+        });
+      }
+      continue;
+    }
+    content
+      .toString('utf8')
+      .split(/\r?\n/)
+      .forEach((line, i) => {
+        if (HOME_PATHS.some((re) => re.test(line))) {
+          problems.push({
+            message: `${path}:${i + 1} has an absolute home folder path`,
+            fix: 'write a repo-relative path or $HOME instead.',
+          });
+        }
+        for (const [kind, re] of SECRETS) {
+          if (re.test(line)) {
+            problems.push({
+              message: `${path}:${i + 1} looks like a ${kind} (value not shown)`,
+              fix: 'remove it, rotate the secret if it was real, and load it from an untracked .env instead.',
+            });
+          }
+        }
+      });
+  }
+  return problems;
+}
 
 export const checks = {
-  'pre-commit': () => [],
+  'pre-commit': preCommit,
 };
