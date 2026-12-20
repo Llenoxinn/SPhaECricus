@@ -169,3 +169,23 @@ test('AC-19: repo hooks run as git runs them: #! is honoured, no #! and folders 
   const folder = commit(dir);
   assert.equal(folder.code, 0, folder.out);
 });
+
+test('AC-20: pre-commit checks a file that replaced a symlink, and skips a submodule', () => {
+  const dir = repo({ hooks: true });
+  const token = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+  const blob = (text) => gitTry(dir, ['hash-object', '-w', '--stdin'], text).out.trim();
+  const link = blob('target');
+  git(dir, 'update-index', '--add', '--cacheinfo', `120000,${link},secret.txt`);
+  assert.equal(commit(dir, 'chore: add a link').code, 0);
+
+  git(dir, 'update-index', '--cacheinfo', `100644,${blob(`token = ${token}\n`)},secret.txt`);
+  const typechange = commit(dir, 'feat: replace the link');
+  assert.notEqual(typechange.code, 0, `typechange was not checked:\n${typechange.out}`);
+  assert.ok(typechange.out.includes('secret.txt'), typechange.out);
+  assert.ok(!typechange.out.includes(token), 'the token was printed');
+  git(dir, 'update-index', '--cacheinfo', `120000,${link},secret.txt`);
+
+  git(dir, 'update-index', '--add', '--cacheinfo', `160000,${git(dir, 'rev-parse', 'HEAD')},submod`);
+  const submodule = commit(dir, 'chore: add a submodule');
+  assert.equal(submodule.code, 0, submodule.out);
+});
