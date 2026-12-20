@@ -22,6 +22,8 @@ const DENIED = [
   'git commit --no-verify -m x',
   'git commit -nm x',
   'git push --no-verify',
+  'git merge --no-verify x',
+  'git rebase --no-verify main',
   'git push --force',
   'git push -f origin x',
   'git push --force-with-lease',
@@ -37,6 +39,7 @@ const ALLOWED = [
   'git commit -m "explain --no-verify"',
   'echo git push --force',
   'git config --get core.hooksPath',
+  'git config core.hooksPath',
   'git push origin feat/x',
   'npm test',
 ];
