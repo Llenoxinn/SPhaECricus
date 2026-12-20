@@ -263,3 +263,15 @@ test('AC-26: a URL whose path holds /home/<name> is not a home folder path', () 
   const r = commit(dir, 'docs: add links');
   assert.equal(r.code, 0, r.out);
 });
+
+test('AC-27: pre-commit checks 2000 staged files in under 30 seconds', async () => {
+  const { writeFileSync } = await import('node:fs');
+  const dir = repo({ hooks: true });
+  for (let i = 0; i < 2000; i++) writeFileSync(join(dir, `f${i}.txt`), `line ${i}\n`);
+  git(dir, 'add', '.');
+  const start = Date.now();
+  const r = commit(dir, 'chore: many files');
+  const seconds = (Date.now() - start) / 1000;
+  assert.equal(r.code, 0, r.out);
+  assert.ok(seconds < 30, `took ${seconds} s`);
+});
