@@ -57,19 +57,45 @@ function agentFileReason(path) {
   return null;
 }
 
-function preCommit() {
-  const problems = [];
-  for (const { path, mode, sha } of stagedFiles()) {
-    const reason = agentFileReason(path);
-    if (reason) {
-      problems.push({
-        message: `${path} is ${reason} and must stay local`,
-        fix: `git rm --cached "${path}", and ignore it in ~/.config/git/ignore or .git/info/exclude (not .gitignore).`,
-      });
+// All blobs from one git process, not one per file: "<sha> <type> <size>\n<bytes>\n" each.
+function readBlobs(shas) {
+  const blobs = new Map();
+  if (!shas.length) return blobs;
+  const out = execFileSync('git', ['cat-file', '--batch'], {
+    input: `${shas.join('\n')}\n`,
+    stdio: ['pipe', 'pipe', 'ignore'],
+    maxBuffer: Infinity,
+  });
+  for (let pos = 0; pos < out.length; ) {
+    const end = out.indexOf(10, pos);
+    const [sha, type, size] = out.subarray(pos, end).toString('latin1').split(' ');
+    if (type === 'missing') {
+      pos = end + 1;
       continue;
     }
-    if (mode === GITLINK) continue; // a submodule: its commit is not in this repo
-    const content = gitBuf(['cat-file', 'blob', sha]);
+    blobs.set(sha, out.subarray(end + 1, end + 1 + Number(size)));
+    pos = end + 1 + Number(size) + 1;
+  }
+  return blobs;
+}
+
+function preCommit() {
+  const problems = [];
+  const files = [];
+  for (const file of stagedFiles()) {
+    const reason = agentFileReason(file.path);
+    if (reason) {
+      problems.push({
+        message: `${file.path} is ${reason} and must stay local`,
+        fix: `git rm --cached "${file.path}", and ignore it in ~/.config/git/ignore or .git/info/exclude (not .gitignore).`,
+      });
+    } else if (file.mode !== GITLINK) {
+      files.push(file); // a submodule (gitlink) is skipped: its commit is not in this repo
+    }
+  }
+  const blobs = readBlobs(files.map((f) => f.sha));
+  for (const { path, sha } of files) {
+    const content = blobs.get(sha) ?? Buffer.alloc(0);
     if (SPEC_PATH.test(path)) {
       for (const p of checkSpec(content.toString('utf8')).problems) {
         problems.push({ message: `${path}:${p.line ?? 1}: ${redact(p.message)}`, fix: p.fix });
