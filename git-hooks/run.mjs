@@ -2,7 +2,7 @@
 // 1. Runs the SPhaECricus checks for the hook (unless `git config sphaecricus.off true`).
 // 2. Then runs the repo's own .git/hooks/<name>, as git would without core.hooksPath.
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync, accessSync, openSync, readSync, closeSync, constants } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { checks } from './checks.mjs';
 
@@ -33,9 +33,34 @@ if (gitOut('config', '--bool', '--get', 'sphaecricus.off') === 'true') {
   }
 }
 
-const own = join(resolve(gitOut('rev-parse', '--git-common-dir') || '.git'), 'hooks', name);
-if (existsSync(own)) {
-  const r = spawnSync('sh', [own, ...args], {
+// The repo's own hook runs only where git would run it (git's is_executable): on Windows a
+// file that starts with "#!" (run by sh, which honours the #! line) or "MZ" (a program, such
+// as pre-commit.exe); elsewhere an executable file. Anything else is skipped, as git skips it.
+function ownHook(dir) {
+  const base = join(dir, name);
+  for (const path of process.platform === 'win32' ? [base, `${base}.exe`] : [base]) {
+    try {
+      if (!statSync(path).isFile()) continue;
+      if (process.platform !== 'win32') {
+        accessSync(path, constants.X_OK);
+        return [path, args];
+      }
+      const head = Buffer.alloc(2);
+      const fd = openSync(path, 'r');
+      readSync(fd, head, 0, 2, 0);
+      closeSync(fd);
+      if (head.toString('latin1') === 'MZ') return [path, args];
+      if (head.toString('latin1') === '#!') return ['sh', ['-c', 'exec "$0" "$@"', path.replace(/\\/g, '/'), ...args]];
+    } catch {
+      // missing or not executable: try the next name
+    }
+  }
+  return null;
+}
+
+const own = ownHook(join(resolve(gitOut('rev-parse', '--git-common-dir') || '.git'), 'hooks'));
+if (own) {
+  const r = spawnSync(own[0], own[1], {
     stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'],
     input,
   });
