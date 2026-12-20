@@ -189,3 +189,24 @@ test('AC-20: pre-commit checks a file that replaced a symlink, and skips a submo
   const submodule = commit(dir, 'chore: add a submodule');
   assert.equal(submodule.code, 0, submodule.out);
 });
+
+test('AC-21: pre-commit refuses other spellings of agent files, .env, Windows home paths and spec paths', async () => {
+  const { spec } = await import('./helpers.mjs');
+  const dir = repo({ hooks: true });
+  const cases = [
+    ['claude.md', 'rules\n'],
+    ['.ENV', 'A=1\n'],
+    ['.CLAUDE/settings.json', '{}\n'],
+    ['DOCS/devlog.md', 'log\n'],
+    ['low.txt', 'see c:\\users\\' + 'alice\\notes\n'],
+    ['DOCS/specs/f/spec.md', spec({ extra: 'OPEN: not decided' })],
+  ];
+  for (const [file, content] of cases) {
+    write(dir, file, content);
+    git(dir, 'add', '-f', file);
+    const r = commit(dir);
+    assert.notEqual(r.code, 0, `${file} was not refused:\n${r.out}`);
+    assert.ok(r.out.includes(file), `${file} not named:\n${r.out}`);
+    git(dir, 'rm', '-q', '--cached', file);
+  }
+});
