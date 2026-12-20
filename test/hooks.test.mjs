@@ -246,3 +246,12 @@ test('AC-23: test(AC-n)!: is checked against the spec and counts as proof', asyn
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /^AC-2 [0-9a-f]{7,}/m);
 });
+
+test('AC-25: commit-msg skips comment lines that use core.commentChar', () => {
+  const dir = repo({ hooks: true });
+  git(dir, 'config', 'core.commentChar', ';');
+  const file = write(dir, '../msg-ac25.txt', '; a comment line\nfeat: valid subject\n');
+  const r = gitTry(dir, ['commit', '-q', '--allow-empty', '--cleanup=strip', '-F', file]);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(git(dir, 'log', '-1', '--format=%s'), 'feat: valid subject');
+});
