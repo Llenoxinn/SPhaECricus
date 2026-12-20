@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { checkSpec } from '../lib/spec.mjs';
 import { proof } from '../lib/proof.mjs';
-import { guard } from '../lib/guard.mjs';
+import { guard, remind } from '../lib/guard.mjs';
 
-const USAGE = 'usage: spx check-spec <spec.md> | spx proof <spec.md> | spx guard <claude|antigravity>';
+const USAGE = 'usage: spx check-spec <spec.md> | spx proof <spec.md> | spx guard <claude|antigravity> | spx remind antigravity';
 
 function report(problems) {
   for (const p of problems) {
@@ -74,8 +74,14 @@ function cmdGuard(agent) {
   return 0;
 }
 
+function cmdRemind(agent) {
+  const out = remind(agent);
+  if (out) console.log(out);
+  return 0;
+}
+
 const [cmd, arg] = process.argv.slice(2);
-const commands = { 'check-spec': cmdCheckSpec, proof: cmdProof, guard: cmdGuard };
+const commands = { 'check-spec': cmdCheckSpec, proof: cmdProof, guard: cmdGuard, remind: cmdRemind };
 if (!commands[cmd] || !arg) {
   console.error(USAGE);
   process.exitCode = 2;
