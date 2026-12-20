@@ -5,6 +5,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { readFileSync, statSync, accessSync, openSync, readSync, closeSync, constants } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { checks } from './checks.mjs';
+import { optedOut } from '../lib/git.mjs';
 
 const STDIN_HOOKS = new Set(['pre-push', 'post-rewrite']);
 const [name, ...args] = process.argv.slice(2);
@@ -19,7 +20,7 @@ function gitOut(...a) {
   }
 }
 
-if (gitOut('config', '--bool', '--get', 'sphaecricus.off') === 'true') {
+if (optedOut()) {
   trace(`${name} checks skipped (sphaecricus.off)`);
 } else if (checks[name]) {
   const problems = checks[name]({ args, input });
