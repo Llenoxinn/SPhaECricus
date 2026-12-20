@@ -6,13 +6,14 @@ import { join } from 'node:path';
 import { checkSpec, parseSpec } from '../lib/spec.mjs';
 
 const MB = 1024 * 1024;
-const SPEC_PATH = /(^|\/)docs\/specs\/[^/]+\/spec\.md$/;
+// Windows and macOS file systems ignore letter case, so names and paths are compared in lower case.
+const SPEC_PATH = /(^|\/)docs\/specs\/[^/]+\/spec\.md$/i;
 
-const AGENT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']);
+const AGENT_NAMES = new Set(['agents.md', 'claude.md', 'gemini.md']);
 const AGENT_DIRS = new Set(['.claude', '.agents', '.remember', '.cursor', '.codex', '.gemini']);
 const ENV_OK = new Set(['.env.example', '.env.sample', '.env.template']);
 
-const HOME_PATHS = [/\b[A-Za-z]:[\\/]Users[\\/][A-Za-z0-9._-]+/, /\/(?:Users|home)\/[A-Za-z0-9._-]+/];
+const HOME_PATHS = [/\b[A-Za-z]:[\\/]Users[\\/][A-Za-z0-9._-]+/i, /\/(?:Users|home)\/[A-Za-z0-9._-]+/];
 const SECRETS = [
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
@@ -41,6 +42,7 @@ function stagedFiles() {
 }
 
 function agentFileReason(path) {
+  path = path.toLowerCase();
   const parts = path.split('/');
   const base = parts[parts.length - 1];
   if (AGENT_NAMES.has(base) || path === 'docs/devlog.md' || path.endsWith('/docs/devlog.md')) return 'an agent file';
