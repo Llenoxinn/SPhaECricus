@@ -170,3 +170,39 @@ test('AC-12: install keeps one sphaecricus block in CLAUDE.md and leaves the use
   assert.ok(text.startsWith('# My rules\n\nBe brief.\n'), text);
   assert.equal(blocks(text), 1, text);
 });
+
+test('AC-13: uninstall takes away everything install added and leaves every file as it was', async () => {
+  const { readFileSync, symlinkSync, readdirSync } = await import('node:fs');
+  const h = fakeHome();
+  const files = [
+    join(h.home, '.claude', 'settings.json'),
+    join(h.home, '.gemini', 'config', 'hooks.json'),
+    join(h.home, '.claude', 'CLAUDE.md'),
+  ];
+  writeJson(files[0], CLAUDE_SETTINGS);
+  writeJson(files[1], { 'orca-status': { PreToolUse: [ORCA_GROUP] } });
+  writeFileSync(files[2], '# My rules\n\nBe brief.\n');
+  const before = files.map((f) => readFileSync(f, 'utf8'));
+  const old = join(tmp(), 'Agentic Dev', 'skills', 'dex-flow');
+  mkdirSync(old, { recursive: true });
+  symlinkSync(old, join(h.home, '.claude', 'skills', 'dex-flow'), 'junction');
+
+  assert.equal(run('install', h).code, 0);
+  const r = run('uninstall', h);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(files.map((f) => readFileSync(f, 'utf8')), before);
+  for (const dir of skillDirs(h.home)) assert.deepEqual(readdirSync(dir), [], `${dir} is not empty`);
+  assert.equal(hooksPath(h), '');
+
+  const fresh = fakeHome();
+  assert.equal(run('install', fresh).code, 0);
+  assert.equal(run('uninstall', fresh).code, 0);
+  for (const f of ['.claude/settings.json', '.gemini/config/hooks.json', '.claude/CLAUDE.md']) {
+    assert.equal(existsSync(join(fresh.home, f)), false, `${f} is left behind`);
+  }
+
+  const taken = fakeHome();
+  writeFileSync(taken.gitConfig, '[core]\n\thooksPath = C:/somewhere/else\n');
+  assert.equal(run('uninstall', taken).code, 0);
+  assert.equal(hooksPath(taken), 'C:/somewhere/else');
+});
