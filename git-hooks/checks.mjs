@@ -111,14 +111,30 @@ const SUBJECT = /^(feat|fix|docs|test|refactor|chore)(\([^()\s]+\))?!?: \S/;
 const GIT_MADE = /^(Merge |Revert "|(fixup|squash|amend)! )/;
 const AI_TRAILER = /^co-authored-by:.*\b(claude|anthropic|antigravity|gemini|copilot|cursor|codex|openai|chatgpt|gpt)\b/im;
 
+function gitConfig(key) {
+  try {
+    return gitBuf(['config', '--get', key]).toString('utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
+// Comment lines start with core.commentString or core.commentChar (default #). With "auto"
+// git picks one of these, so any of them may start a comment line.
+function commentMarks() {
+  const mark = gitConfig('core.commentString') || gitConfig('core.commentChar') || '#';
+  return mark === 'auto' ? [...'#;@!$%^&|:'] : [mark];
+}
+
+// The message as git will store it: comment lines dropped, everything from the scissors line cut.
 function readMessage(file) {
-  const text = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
-  const cut = text.indexOf('\n# ------------------------ >8 ------------------------');
-  return (cut >= 0 ? text.slice(0, cut) : text)
-    .split('\n')
-    .filter((l) => !l.startsWith('#'))
-    .join('\n')
-    .trim();
+  const marks = commentMarks();
+  const kept = [];
+  for (const line of readFileSync(file, 'utf8').replace(/\r\n?/g, '\n').split('\n')) {
+    if (marks.some((m) => line === `${m} ------------------------ >8 ------------------------`)) break;
+    if (!marks.some((m) => line.startsWith(m))) kept.push(line);
+  }
+  return kept.join('\n').trim();
 }
 
 // A test(AC-n) commit on feat/<feature> must name a criterion in docs/specs/<feature>/spec.md.
