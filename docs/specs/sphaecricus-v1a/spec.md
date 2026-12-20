@@ -39,6 +39,21 @@ IDs are `AC-n`, unique within this spec and never reused. A proof commit is `tes
 - AC-14: Given a branch `feat/<feature>` with `docs/specs/<feature>/spec.md`, when a commit subject is `test(AC-n): ...` and the spec has no AC-n, then `commit-msg` refuses it and names AC-n. In a repo with no `docs/specs/` folder this check is skipped.
 - AC-15: Given a push, when `pre-push` runs, then it refuses a push to the default branch (`origin/HEAD`, else `main`) unless the remote branch does not exist yet (the first push of a new repo), and refuses a push that is not a fast-forward of the remote branch (a force-push). Each refusal prints a `Fix:` line.
 
+### From the review of 2026-12-15 (F-n is the finding in `review.md`)
+
+- AC-16: (F-1) Given a spec whose `Base:` is shaped like a git option (`--output=<dir>/injected`, `--format=...`), when `spx proof` runs, then it exits 1 with `cannot read commits since Base` and a `Fix:` line, lists no criterion as proven, and writes no file.
+- AC-17: (F-8) Given `spx proof <path>` run from a folder outside the spec's repo, when it runs, then it reads the commits of the repo that holds the spec. Given a path that does not exist, when `spx check-spec` or `spx proof` runs, then it exits 1 with `cannot read` and a `Fix:` line, and no stack trace.
+- AC-18: Given an approved spec with no criteria, when `spx check-spec` or `spx proof` runs, then it exits 1 and says the spec has no criteria. Given `Status: Approved` (any case) and an `OPEN:` line, when `spx check-spec` runs, then it exits 1 as for `Status: approved`.
+- AC-19: (F-2) Given a repo hook in `.git/hooks/`, when the hook event fires, then the dispatcher runs it only as git would: a file starting with `#!` runs with the interpreter it names (a `#!/usr/bin/env node` hook works), a file with no `#!` line (or, on macOS and Linux, without the executable bit) and a folder are skipped, and the event goes on.
+- AC-20: (F-3, F-6) Given a staged file that replaced a symlink (a typechange) and holds a secret, when a commit is made, then `pre-commit` refuses it. Given a staged submodule, when a commit is made, then `pre-commit` skips it without an error.
+- AC-21: (F-4) Given each of `claude.md`, `.ENV`, `.CLAUDE/settings.json`, `DOCS/devlog.md`, a line holding `c:\users\<name>`, and a broken `DOCS/specs/f/spec.md`, when a commit is made, then `pre-commit` refuses it as it does the usual spelling.
+- AC-22: (F-5) Given a secret or a home folder path on a malformed criterion line of a staged spec, or a secret as the commit subject, when the hook refuses the commit, then its output never shows the secret or the user name.
+- AC-23: (F-7) Given a subject `test(AC-9)!: ...`, when `commit-msg` runs on a branch whose spec has no AC-9, then it refuses it as it does `test(AC-9): ...`; and `spx proof` counts `test(AC-2)!: ...` as proof of AC-2.
+- AC-24: (F-9) Given a push to the default branch by URL (no remote name), when `pre-push` runs, then it takes the default branch from `origin/HEAD` and refuses the push.
+- AC-25: (F-10) Given `core.commentChar` set to `;`, when a commit message has a `;` comment line above a valid subject, then `commit-msg` ignores the comment and accepts it.
+- AC-26: Given a staged line holding a URL whose path holds `/home/` and a name, such as `https://example.com/home/<name>/page`, when a commit is made, then `pre-commit` does not take it for a home folder path.
+- AC-27: Given 2000 small staged text files, when a commit is made, then `pre-commit` finishes in under 30 seconds (it took 3 minutes 23 seconds before, one `git show` per file).
+
 ## Threat model
 
 The hooks run on every repo on this machine, and the checker reads files that any repo, cloned from anywhere, can contain.
@@ -57,12 +72,15 @@ The hooks run on every repo on this machine, and the checker reads files that an
 - Every refusal prints a `Fix:` line saying how to repair it.
 - Feature files live in `docs/specs/<feature>/` and are committed. Agent files stay local.
 - The root commit of this repo goes on `main` (the one allowed exception). All later work, including this spec's build, is on `feat/sphaecricus-v1a`.
+- Review findings join this spec as AC-16 and up, so it holds more than 15 criteria. Why: `phases/review.md` sends accepted findings back as new criteria of the same spec, and the commit-msg check ties `test(AC-n)` on this branch to this spec. The 15 limit is for writing a draft.
 
 ## Changes without a test
 
 - wording: `skills/sphaecricus/SKILL.md` (router, tracks, review triggers, cross-agent rules, keywords) and its phase files `grill.md`, `spec.md`, `parts.md`, `build.md`, `review.md`, `ship.md`, plus `security.md` and the `spec.md` and `index.md` templates.
 - wording: `README.md` and `DECISIONS.md` (the grill decisions of 2026-12-15, each with its reason).
 - wording: the rule that the antialgorithm skill applies only to creative choices in grill and spec, with its missing `scripts/seed.py` noted as a known issue.
+- test only (F-11): the AC-10 test also commits a file and subject that are normally refused, and pushes to the default branch, with `sphaecricus.off` set.
+- test only: the tests run git with an empty global and system config, so the user's own `core.hooksPath`, `core.autocrlf` or `commit.template` cannot change their result.
 
 ## Out of scope
 
