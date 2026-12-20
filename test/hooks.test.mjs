@@ -255,3 +255,11 @@ test('AC-25: commit-msg skips comment lines that use core.commentChar', () => {
   assert.equal(r.code, 0, r.out);
   assert.equal(git(dir, 'log', '-1', '--format=%s'), 'feat: valid subject');
 });
+
+test('AC-26: a URL whose path holds /home/<name> is not a home folder path', () => {
+  const dir = repo({ hooks: true });
+  write(dir, 'links.md', 'see https://example.com/home/' + 'alice/page and http://x.org/Users/' + 'bob\n');
+  git(dir, 'add', 'links.md');
+  const r = commit(dir, 'docs: add links');
+  assert.equal(r.code, 0, r.out);
+});
