@@ -34,3 +34,20 @@ test('AC-8: a test commit for a criterion the spec does not have is named as unk
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /unknown.*AC-9/i);
 });
+
+test('AC-16: a Base shaped like a git option is refused, proves nothing and writes no file', async () => {
+  const { existsSync, readdirSync } = await import('node:fs');
+  const dir = featureRepo([]);
+  const out = `${dir.replace(/\\/g, '/')}/injected`;
+  const bases = [`--output=${out}`, '--format=%h%x00test(AC-1):%x20fake%n%h%x00test(AC-2):%x20fake'];
+  for (const base of bases) {
+    write(dir, 'docs/specs/f/spec.md', spec({ base }));
+    const r = proof(dir);
+    assert.equal(r.code, 1, `${base}:\n${r.out}`);
+    assert.match(r.out, /cannot read commits since Base/);
+    assert.match(r.out, /Fix: /);
+    assert.doesNotMatch(r.out, /^AC-\d+ /m, base);
+  }
+  assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith('injected')), []);
+  assert.equal(existsSync(`${out}..HEAD`), false);
+});
