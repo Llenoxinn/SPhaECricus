@@ -24,11 +24,20 @@ function gitBuf(args) {
   return execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * MB });
 }
 
+const GITLINK = '160000';
+
+// Every staged path except deletions, typechanges included, with its new mode and blob.
+// Raw -z records are ":<old mode> <new mode> <old sha> <new sha> <status>\0<path>\0".
 function stagedFiles() {
-  return gitBuf(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'])
+  const fields = gitBuf(['diff', '--cached', '--raw', '-z', '--no-abbrev', '--no-renames', '--diff-filter=d'])
     .toString('utf8')
-    .split('\0')
-    .filter(Boolean);
+    .split('\0');
+  const files = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [, mode, , sha] = fields[i].split(' ');
+    files.push({ path: fields[i + 1], mode, sha });
+  }
+  return files;
 }
 
 function agentFileReason(path) {
@@ -42,7 +51,7 @@ function agentFileReason(path) {
 
 function preCommit() {
   const problems = [];
-  for (const path of stagedFiles()) {
+  for (const { path, mode, sha } of stagedFiles()) {
     const reason = agentFileReason(path);
     if (reason) {
       problems.push({
@@ -51,7 +60,8 @@ function preCommit() {
       });
       continue;
     }
-    const content = gitBuf(['show', `:${path}`]);
+    if (mode === GITLINK) continue; // a submodule: its commit is not in this repo
+    const content = gitBuf(['cat-file', 'blob', sha]);
     if (SPEC_PATH.test(path)) {
       for (const p of checkSpec(content.toString('utf8')).problems) {
         problems.push({ message: `${path}:${p.line ?? 1}: ${p.message}`, fix: p.fix });
