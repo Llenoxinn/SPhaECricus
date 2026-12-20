@@ -61,3 +61,21 @@ test('AC-5: shell-shaped text in a spec is never executed', async () => {
   assert.equal(r.code, 0, r.out);
   for (const f of ['pwned1', 'pwned2', 'pwned3']) assert.equal(existsSync(join(dir, f)), false, f);
 });
+
+test('AC-18: an approved spec with no criteria fails check-spec and proof; Status is read in any case', async () => {
+  const { repo, git } = await import('./helpers.mjs');
+  const dir = repo();
+  write(dir, 'docs/specs/f/spec.md', spec({ acs: 0 }));
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'docs(spec): add f');
+  git(dir, 'switch', '-q', '-c', 'feat/f');
+  for (const cmd of ['check-spec', 'proof']) {
+    const r = spx([cmd, 'docs/specs/f/spec.md'], { cwd: dir });
+    assert.equal(r.code, 1, `${cmd}:\n${r.out}`);
+    assert.match(r.out, /no criteria/, cmd);
+  }
+  const caps = spec({ status: 'Approved', extra: 'OPEN: which branch?' });
+  const r = spx(['check-spec', write(tmp(), 'spec.md', caps)]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /open question/);
+});
