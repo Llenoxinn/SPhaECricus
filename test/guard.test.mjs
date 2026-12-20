@@ -112,3 +112,13 @@ test('AC-5: no decision for other tools, bad input or an opted-out repo, and not
   git(off, 'config', 'sphaecricus.off', 'true');
   assertNoDecision(claude('git push --force', off), 'sphaecricus.off repo');
 });
+
+test('AC-6: spx remind antigravity prints one ephemeral line pointing to the sphaecricus skill', () => {
+  const r = spx(['remind', 'antigravity'], { input: JSON.stringify({ invocationNum: 1, initialNumSteps: 0 }) });
+  assert.equal(r.code, 0, r.out);
+  const out = JSON.parse(r.out);
+  assert.equal(out.injectSteps.length, 1);
+  const message = out.injectSteps[0].ephemeralMessage;
+  assert.match(message, /sphaecricus/);
+  assert.doesNotMatch(message, /\n/);
+});
