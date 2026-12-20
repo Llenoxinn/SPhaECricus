@@ -150,3 +150,23 @@ test("AC-11: install sets the sphaecricus named hook for Antigravity and keeps O
   assert.equal(run('install', broken).code, 1);
   assert.equal(readFileSync(bad, 'utf8'), 'nope');
 });
+
+test('AC-12: install keeps one sphaecricus block in CLAUDE.md and leaves the user text alone', async () => {
+  const { readFileSync } = await import('node:fs');
+  const blocks = (text) => text.split('<!-- sphaecricus:start -->').length - 1;
+
+  const fresh = fakeHome();
+  assert.equal(run('install', fresh).code, 0);
+  const created = readFileSync(join(fresh.home, '.claude', 'CLAUDE.md'), 'utf8');
+  assert.equal(blocks(created), 1);
+  assert.match(created, /sphaecricus skill/);
+  assert.match(created, /<!-- sphaecricus:end -->/);
+
+  const h = fakeHome();
+  const file = join(h.home, '.claude', 'CLAUDE.md');
+  writeFileSync(file, '# My rules\n\nBe brief.\n');
+  for (let i = 0; i < 2; i++) assert.equal(run('install', h).code, 0, `run ${i + 1}`);
+  const text = readFileSync(file, 'utf8');
+  assert.ok(text.startsWith('# My rules\n\nBe brief.\n'), text);
+  assert.equal(blocks(text), 1, text);
+});
