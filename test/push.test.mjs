@@ -50,3 +50,14 @@ test('AC-15: the default branch comes from origin/HEAD when it is set', () => {
   assert.notEqual(direct.code, 0, direct.out);
   assert.match(direct.out, /default branch/);
 });
+
+test('AC-24: a push to the default branch by URL takes the default branch from origin/HEAD', () => {
+  const dir = withRemote('trunk');
+  assert.equal(gitTry(dir, ['push', '-q', 'origin', 'trunk']).code, 0);
+  git(dir, 'remote', 'set-head', 'origin', 'trunk');
+  empty(dir, 'feat: on trunk');
+  const url = git(dir, 'remote', 'get-url', 'origin');
+  const direct = gitTry(dir, ['push', '-q', url, 'trunk']);
+  assert.notEqual(direct.code, 0, direct.out);
+  assert.match(direct.out, /default branch "trunk"/);
+});
