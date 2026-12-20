@@ -228,3 +228,21 @@ test('AC-22: no refusal prints a secret or a user name, from a spec line or a co
   assert.notEqual(subject.code, 0, subject.out);
   assert.ok(!subject.out.includes(token), `token printed:\n${subject.out}`);
 });
+
+test('AC-23: test(AC-n)!: is checked against the spec and counts as proof', async () => {
+  const { spec, spx } = await import('./helpers.mjs');
+  const dir = repo({ hooks: true });
+  write(dir, 'docs/specs/f/spec.md', spec());
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'docs(spec): add f');
+  git(dir, 'switch', '-q', '-c', 'feat/f');
+  const stray = gitTry(dir, ['commit', '-q', '--allow-empty', '-m', 'test(AC-9)!: stray']);
+  assert.notEqual(stray.code, 0, stray.out);
+  assert.match(stray.out, /AC-9/);
+
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'test(AC-1): first');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'test(AC-2)!: second');
+  const r = spx(['proof', 'docs/specs/f/spec.md'], { cwd: dir });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^AC-2 [0-9a-f]{7,}/m);
+});
