@@ -95,3 +95,35 @@ test('AC-9: install sets the global hooks path with forward slashes and proves i
   assert.match(refused.out, /Fix: /);
   assert.equal(hooksPath(taken), 'C:/somewhere/else');
 });
+
+const ORCA_GROUP = { matcher: '*', hooks: [{ type: 'command', command: 'C:/orca/agent-hook.exe claude', timeout: 10 }] };
+const CLAUDE_SETTINGS = {
+  attribution: { commit: '', pr: '' },
+  hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'C:/orca/agent-hook.exe claude' }] }], PreToolUse: [ORCA_GROUP] },
+  model: 'opus',
+};
+const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+
+test("AC-10: install adds one Claude PreToolUse guard group and keeps every other setting, Orca's hooks included", async () => {
+  const { readFileSync } = await import('node:fs');
+  const h = fakeHome();
+  const file = join(h.home, '.claude', 'settings.json');
+  writeJson(file, CLAUDE_SETTINGS);
+  for (let i = 0; i < 2; i++) assert.equal(run('install', h).code, 0, `run ${i + 1}`);
+  const after = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual(after.attribution, CLAUDE_SETTINGS.attribution);
+  assert.equal(after.model, 'opus');
+  assert.deepEqual(after.hooks.SessionStart, CLAUDE_SETTINGS.hooks.SessionStart);
+  assert.deepEqual(after.hooks.PreToolUse[0], ORCA_GROUP);
+  const guards = after.hooks.PreToolUse.filter((g) => g.hooks.some((x) => x.command.includes('spx.mjs" guard claude')));
+  assert.equal(guards.length, 1, JSON.stringify(after.hooks.PreToolUse));
+  assert.equal(guards[0].matcher, 'Bash|PowerShell');
+
+  const broken = fakeHome();
+  const bad = join(broken.home, '.claude', 'settings.json');
+  writeFileSync(bad, '{ "oops": ');
+  const r = run('install', broken);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Fix: /);
+  assert.equal(readFileSync(bad, 'utf8'), '{ "oops": ');
+});
