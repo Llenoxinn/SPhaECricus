@@ -4,8 +4,10 @@ import { dirname, resolve } from 'node:path';
 import { checkSpec } from '../lib/spec.mjs';
 import { proof } from '../lib/proof.mjs';
 import { guard, remind } from '../lib/guard.mjs';
+import { install } from '../lib/install.mjs';
+import { homedir } from 'node:os';
 
-const USAGE = 'usage: spx check-spec <spec.md> | spx proof <spec.md> | spx guard <claude|antigravity> | spx remind antigravity';
+const USAGE = 'usage: spx check-spec <spec.md> | spx proof <spec.md> | spx guard <claude|antigravity> | spx remind antigravity | spx install';
 
 function report(problems) {
   for (const p of problems) {
@@ -82,7 +84,10 @@ function cmdRemind(agent) {
 
 const [cmd, arg] = process.argv.slice(2);
 const commands = { 'check-spec': cmdCheckSpec, proof: cmdProof, guard: cmdGuard, remind: cmdRemind };
-if (!commands[cmd] || !arg) {
+const noArg = { install: () => install(homedir(), console.log) };
+if (noArg[cmd]) {
+  process.exitCode = noArg[cmd]();
+} else if (!commands[cmd] || !arg) {
   console.error(USAGE);
   process.exitCode = 2;
 } else {
