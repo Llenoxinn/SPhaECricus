@@ -2,6 +2,13 @@
 
 Why SPhaECricus works the way it does. Newest first. When an agent breaks a written rule, add an entry with the evidence: a rule that keeps being broken becomes a check in `spx` or a hook.
 
+## 2026-12-20: v1a review fixes
+
+- **Review findings joined the v1a spec as AC-16 to AC-27.** Why: `phases/review.md` sends accepted findings back as criteria, and `commit-msg` ties `test(AC-n)` on `feat/sphaecricus-v1a` to that spec. A second spec on the same branch could not have its own AC numbers. The 15 limit stays a rule for drafts.
+- **Broken rule: risky parts are split.** Every fix hits a review trigger (hooks), yet Claude wrote both the tests and the code, because only one agent was in the session. `index.md` asks the reviewer to read the AC-16, AC-19, AC-20 and AC-22 tests closely. If this keeps happening, make the reviewer check who wrote each `test(AC-n)` commit.
+- **Missed in the build: the tests depended on this machine.** They read the user's global git config, so `core.autocrlf=true` changed every test repo, and a global `core.hooksPath` from the v1b installer would have made AC-8 fail. The tests now run git with an empty global and system config. Side effect: the suite went from 148 s to 44 s.
+- **Missed in the build: one git process per staged file.** A 2000-file commit took 3 min 23 s in `pre-commit`. AC-27 now holds it under 30 s, with one `git cat-file --batch`.
+
 ## 2026-12-15: v1a build
 
 - **Red tests get their own commit.** A `test(AC-n)` commit holds only the failing test, and the code follows in the next commit. Why: the history then shows the test came first. Cost: those commits fail the suite, so only the tip of the branch has to be green.
