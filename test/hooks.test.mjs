@@ -210,3 +210,21 @@ test('AC-21: pre-commit refuses other spellings of agent files, .env, Windows ho
     git(dir, 'rm', '-q', '--cached', file);
   }
 });
+
+test('AC-22: no refusal prints a secret or a user name, from a spec line or a commit subject', async () => {
+  const { spec } = await import('./helpers.mjs');
+  const dir = repo({ hooks: true });
+  const token = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+  const extra = `- token: ${token}\n- see C:\\Users\\` + 'alice\\notes';
+  write(dir, 'docs/specs/f/spec.md', spec({ extra }));
+  git(dir, 'add', '.');
+  const specLine = commit(dir, 'docs(spec): add f');
+  assert.notEqual(specLine.code, 0, specLine.out);
+  assert.match(specLine.out, /not shaped/);
+  assert.ok(!specLine.out.includes(token), `token printed:\n${specLine.out}`);
+  assert.ok(!specLine.out.includes('alice'), `user name printed:\n${specLine.out}`);
+
+  const subject = gitTry(dir, ['commit', '-q', '--allow-empty', '-m', token]);
+  assert.notEqual(subject.code, 0, subject.out);
+  assert.ok(!subject.out.includes(token), `token printed:\n${subject.out}`);
+});
