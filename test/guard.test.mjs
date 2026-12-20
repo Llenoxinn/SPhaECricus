@@ -65,3 +65,15 @@ test('AC-2: the guard denies an explicit push to the default branch, read from o
   }
   assertNoDecision(claude('git push origin main', dir), 'main is not the default branch here');
 });
+
+test('AC-3: the guard finds a git call after a chain, a new line, VAR=value, -C or -c', () => {
+  const chained = [
+    'cd sub && FOO=1 git -C x push -f',
+    'npm test || git commit --no-verify -m x',
+    'echo hi; git push --force',
+    'cat x | git commit -n -m y',
+    'npm test\ngit push --mirror',
+    'git -c user.name=x commit --no-verify -m y',
+  ];
+  for (const command of chained) assertDenied(claude(command), command);
+});
