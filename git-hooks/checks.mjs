@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkSpec, parseSpec } from '../lib/spec.mjs';
+import { PROOF_SUBJECT } from '../lib/proof.mjs';
 
 const MB = 1024 * 1024;
 // Windows and macOS file systems ignore letter case, so names and paths are compared in lower case.
@@ -153,7 +154,7 @@ function commitMsg({ args }) {
       fix: 'start it with feat:, fix:, docs:, test:, refactor: or chore:, with an optional (scope), e.g. "fix(auth): handle empty email".',
     });
   }
-  const proofId = subject.match(/^test\((AC-\d+)\):/)?.[1];
+  const proofId = subject.match(PROOF_SUBJECT)?.[1];
   if (proofId) problems.push(...proofAgainstSpec(proofId));
   if (AI_TRAILER.test(message)) {
     problems.push({
