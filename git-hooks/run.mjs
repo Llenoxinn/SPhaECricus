@@ -22,7 +22,7 @@ function gitOut(...a) {
 if (gitOut('config', '--bool', '--get', 'sphaecricus.off') === 'true') {
   trace(`${name} checks skipped (sphaecricus.off)`);
 } else if (checks[name]) {
-  const problems = checks[name]({ args, input, git: gitOut });
+  const problems = checks[name]({ args, input });
   trace(`${name} checks ran`);
   if (problems.length) {
     for (const p of problems) {
