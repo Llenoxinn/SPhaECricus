@@ -70,7 +70,7 @@ A change that touches any of these gets the security pass in [security.md](secur
 - `spx check-spec <spec.md>`: is the spec well formed and free of open questions?
 - `spx proof <spec.md>`: does every criterion have a `test(AC-n)` commit?
 
-Fix what a check reports. Do not work around it or use `--no-verify`.
+After `spx install`, the agent guard refuses git commands that skip or switch off the hooks, force-push, or push to the default branch. Fix what a check reports. Do not work around it or use `--no-verify`.
 
 ## Keywords
 
