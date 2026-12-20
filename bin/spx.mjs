@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { checkSpec } from '../lib/spec.mjs';
 import { proof } from '../lib/proof.mjs';
+import { guard } from '../lib/guard.mjs';
 
-const USAGE = 'usage: spx check-spec <spec.md> | spx proof <spec.md>';
+const USAGE = 'usage: spx check-spec <spec.md> | spx proof <spec.md> | spx guard <claude|antigravity>';
 
 function report(problems) {
   for (const p of problems) {
@@ -60,10 +61,24 @@ function cmdProof(path) {
   return r.missing.length || r.unknown.length ? 1 : 0;
 }
 
+// Reads the agent's PreToolUse payload on stdin and prints its decision, or nothing.
+function cmdGuard(agent) {
+  let input = '';
+  try {
+    input = readFileSync(0, 'utf8');
+  } catch {
+    // no stdin: no decision
+  }
+  const out = guard(agent, input);
+  if (out) console.log(out);
+  return 0;
+}
+
 const [cmd, arg] = process.argv.slice(2);
-const commands = { 'check-spec': cmdCheckSpec, proof: cmdProof };
+const commands = { 'check-spec': cmdCheckSpec, proof: cmdProof, guard: cmdGuard };
 if (!commands[cmd] || !arg) {
   console.error(USAGE);
-  process.exit(2);
+  process.exitCode = 2;
+} else {
+  process.exitCode = commands[cmd](arg); // exitCode, not exit(): piped output is written in full
 }
-process.exit(commands[cmd](arg));
