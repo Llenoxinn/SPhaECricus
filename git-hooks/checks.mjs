@@ -21,6 +21,10 @@ const SECRETS = [
   ['Anthropic API key', /\bsk-ant-[A-Za-z0-9_-]{20,}/],
 ];
 
+// For text from a file or message that a refusal quotes back: never show a secret or user name.
+const HIDE = [...HOME_PATHS, ...SECRETS.map(([, re]) => re)].map((re) => new RegExp(re.source, `${re.flags}g`));
+const redact = (text) => HIDE.reduce((t, re) => t.replace(re, '<hidden>'), text);
+
 function gitBuf(args) {
   return execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * MB });
 }
@@ -66,7 +70,7 @@ function preCommit() {
     const content = gitBuf(['cat-file', 'blob', sha]);
     if (SPEC_PATH.test(path)) {
       for (const p of checkSpec(content.toString('utf8')).problems) {
-        problems.push({ message: `${path}:${p.line ?? 1}: ${p.message}`, fix: p.fix });
+        problems.push({ message: `${path}:${p.line ?? 1}: ${redact(p.message)}`, fix: p.fix });
       }
     }
     const binary = content.subarray(0, 8000).includes(0);
@@ -145,7 +149,7 @@ function commitMsg({ args }) {
   const problems = [];
   if (!GIT_MADE.test(subject) && !SUBJECT.test(subject)) {
     problems.push({
-      message: `subject is not a Conventional Commit: "${subject}"`,
+      message: `subject is not a Conventional Commit: "${redact(subject)}"`,
       fix: 'start it with feat:, fix:, docs:, test:, refactor: or chore:, with an optional (scope), e.g. "fix(auth): handle empty email".',
     });
   }
