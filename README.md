@@ -45,16 +45,31 @@ A repo's own `.git/hooks` still run afterwards, exactly where git would run them
 
 ## Install
 
-There is no installer yet: it comes in v1b, with the agent hooks. To try the git hooks in one repo:
-
 ```bash
-git config core.hooksPath "<path to this repo>/git-hooks"
-SPHAECRICUS_TRACE=1 git commit --allow-empty -m "chore: try the hooks"
+node bin/spx.mjs install
 ```
 
-The second command must print `sphaecricus: pre-commit checks ran`. If it does not, the hooks are off: git ignores a wrong hooks path without a warning. On Windows write the path as `C:/...`, not `/c/...`.
+It prints one line per step, for each agent whose folder exists (`~/.claude`, `~/.gemini`):
 
-To switch the checks off in a repo: `git config sphaecricus.off true`.
+| Step | What changes |
+|---|---|
+| Skill | `sphaecricus` is linked into `~/.claude/skills` and `~/.gemini/config/skills` |
+| Old skills | `dex-*` links into Agentic Dev are removed; the folders they point to stay |
+| Agent guard | A `PreToolUse` hook in `~/.claude/settings.json`, and a `sphaecricus` named hook in `~/.gemini/config/hooks.json`. Other hooks, such as Orca's, are kept |
+| Pointer | A marked block in `~/.claude/CLAUDE.md`; Antigravity gets the same line before each model call |
+| Git hooks | The global `core.hooksPath` points at `git-hooks/`, proved by a trial commit (`OK git hooks`) |
+
+It refuses to overwrite what it did not write: a `sphaecricus` folder of your own, another global `core.hooksPath`, a settings file that is not valid JSON. Each refusal prints a `Fix:`. Running it twice changes nothing.
+
+`node bin/spx.mjs uninstall` takes it all away again. The `dex-*` links stay removed.
+
+The skill and hooks are linked to this checkout, so checking out a branch without `git-hooks/` here switches the checks off everywhere.
+
+To switch the checks off in a repo: `git config sphaecricus.off true`. The agent guard also stays out of that repo.
+
+## Agent guard
+
+Before either agent runs a shell command, `spx guard` reads it and refuses a git command that skips the hooks (`--no-verify`, `commit -n`), switches them off (`core.hooksPath`, `sphaecricus.off`), force-pushes, or pushes straight to the default branch. It stops mistakes, not a determined agent: a command built at run time gets past it, and the git `pre-push` hook is still there behind it.
 
 ## Tests
 

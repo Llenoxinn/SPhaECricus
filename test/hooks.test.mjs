@@ -82,12 +82,12 @@ test('AC-11: pre-commit refuses agent files, .env, big binaries, home paths and 
     ['win.txt', 'see C:\\Users\\' + 'alice\\notes\n'],
     ['mac.txt', 'see /Users/' + 'alice/notes\n'],
     ['linux.txt', 'see /home/' + 'alice/notes\n'],
-    ['gh.txt', `token = ${ghToken}\n`],
-    ['ant.txt', `key=${antKey}\n`],
-    ['aws.txt', `id ${aws}\n`],
-    ['pem.txt', `${pem}\nabc\n`],
+    ['gh.txt', `first\ntoken = ${ghToken}\n`, 2],
+    ['ant.txt', `key=${antKey}\n`, 1],
+    ['aws.txt', `one\ntwo\nid ${aws}\n`, 3],
+    ['pem.txt', `${pem}\nabc\n`, 1],
   ];
-  for (const [file, content] of cases) {
+  for (const [file, content, secretLine] of cases) {
     write(dir, file, '');
     writeFileSync(join(dir, file), content);
     git(dir, 'add', '-f', file);
@@ -95,7 +95,8 @@ test('AC-11: pre-commit refuses agent files, .env, big binaries, home paths and 
     assert.notEqual(r.code, 0, `${file} was not refused:\n${r.out}`);
     assert.ok(r.out.includes(file), `${file} not named:\n${r.out}`);
     assert.match(r.out, /Fix: /, file);
-    for (const secret of [ghToken, antKey, aws, 'alice']) {
+    if (secretLine) assert.ok(r.out.includes(`${file}:${secretLine} `), `${file}: line ${secretLine} not named:\n${r.out}`);
+    for (const secret of [ghToken, antKey, aws, pem, 'alice']) {
       assert.ok(!r.out.includes(secret), `${file}: output leaked ${secret}`);
     }
     git(dir, 'rm', '-q', '--cached', file);

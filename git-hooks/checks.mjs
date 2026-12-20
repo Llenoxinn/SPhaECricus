@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkSpec, parseSpec } from '../lib/spec.mjs';
 import { PROOF_SUBJECT } from '../lib/proof.mjs';
+import { defaultBranch } from '../lib/git.mjs';
 
 const MB = 1024 * 1024;
 // Windows and macOS file systems ignore letter case, so names and paths are compared in lower case.
@@ -209,19 +210,6 @@ function commitMsg({ args }) {
 }
 
 const isZero = (sha) => /^0+$/.test(sha);
-
-// The remote's HEAD; for a push by URL, which has no remote name, origin's; else main.
-function defaultBranch(remote) {
-  for (const name of new Set([remote, 'origin'])) {
-    try {
-      const ref = gitBuf(['symbolic-ref', `refs/remotes/${name}/HEAD`]).toString('utf8').trim();
-      return ref.slice(`refs/remotes/${name}/`.length);
-    } catch {
-      // no HEAD known for this remote
-    }
-  }
-  return 'main';
-}
 
 function isAncestor(older, newer) {
   try {
