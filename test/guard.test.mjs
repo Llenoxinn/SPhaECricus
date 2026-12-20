@@ -92,3 +92,23 @@ test('AC-4: the Antigravity guard reads run_command and prints its deny decision
   }
   for (const command of ALLOWED) assertNoDecision(antigravity(command), command);
 });
+
+test('AC-5: no decision for other tools, bad input or an opted-out repo, and nothing from the payload runs', async () => {
+  const { existsSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = tmp();
+  const raw = (input, agent = 'claude') => spx(['guard', agent], { input, cwd: dir });
+  assertNoDecision(raw(JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'x' } })), 'Read tool');
+  assertNoDecision(raw(JSON.stringify({ toolCall: { name: 'view_file', args: {} } }), 'antigravity'), 'view_file tool');
+  assertNoDecision(raw(''), 'empty payload');
+  assertNoDecision(raw('{not json'), 'malformed payload');
+  assertNoDecision(raw(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push --force' } }), 'nobody'), 'unknown agent');
+  for (const command of ['git commit -m "$(touch pwned1)"', 'git commit -m `touch pwned2`', '$(touch pwned3)']) {
+    assertNoDecision(claude(command, dir), command);
+  }
+  for (const f of ['pwned1', 'pwned2', 'pwned3']) assert.equal(existsSync(join(dir, f)), false, f);
+
+  const off = repo();
+  git(off, 'config', 'sphaecricus.off', 'true');
+  assertNoDecision(claude('git push --force', off), 'sphaecricus.off repo');
+});
