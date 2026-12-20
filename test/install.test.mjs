@@ -45,3 +45,30 @@ test('AC-7: install links the skill for both agents, twice is the same, and a fo
   assert.ok(!lstatSync(mine).isSymbolicLink(), 'the foreign folder was replaced');
   assert.ok(existsSync(join(mine, 'SKILL.md')));
 });
+
+test('AC-8: install removes dex-* links into Agentic Dev only, and never their targets', async () => {
+  const { symlinkSync, readdirSync } = await import('node:fs');
+  const h = fakeHome();
+  const old = tmp();
+  const target = (dir, name) => {
+    const p = join(old, dir, name);
+    mkdirSync(p, { recursive: true });
+    writeFileSync(join(p, 'SKILL.md'), `${name}\n`);
+    return p;
+  };
+  const claudeSkills = join(h.home, '.claude', 'skills');
+  const geminiSkills = join(h.home, '.gemini', 'config', 'skills');
+  const flow = target('Agentic Dev/skills', 'dex-flow');
+  const tdd = target('Agentic-Dev/skills', 'dex-tdd');
+  const other = target('elsewhere', 'dex-other');
+  symlinkSync(flow, join(claudeSkills, 'dex-flow'), 'junction');
+  symlinkSync(tdd, join(geminiSkills, 'dex-tdd'), 'junction');
+  symlinkSync(other, join(claudeSkills, 'dex-other'), 'junction');
+  mkdirSync(join(claudeSkills, 'dex-real'));
+
+  const r = run('install', h);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(readdirSync(claudeSkills).sort(), ['dex-other', 'dex-real', 'sphaecricus']);
+  assert.deepEqual(readdirSync(geminiSkills).sort(), ['sphaecricus']);
+  for (const p of [flow, tdd, other]) assert.ok(existsSync(join(p, 'SKILL.md')), `${p} was touched`);
+});
