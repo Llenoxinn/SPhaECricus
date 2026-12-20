@@ -14,7 +14,8 @@ const AGENT_NAMES = new Set(['agents.md', 'claude.md', 'gemini.md']);
 const AGENT_DIRS = new Set(['.claude', '.agents', '.remember', '.cursor', '.codex', '.gemini']);
 const ENV_OK = new Set(['.env.example', '.env.sample', '.env.template']);
 
-const HOME_PATHS = [/\b[A-Za-z]:[\\/]Users[\\/][A-Za-z0-9._-]+/i, /\/(?:Users|home)\/[A-Za-z0-9._-]+/];
+// A name or host right before /home/ or /Users/ makes it part of a URL or a longer path, not a home folder.
+const HOME_PATHS = [/\b[A-Za-z]:[\\/]Users[\\/][A-Za-z0-9._-]+/i, /(?<![\w.-])\/(?:Users|home)\/[A-Za-z0-9._-]+/];
 const SECRETS = [
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
