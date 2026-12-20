@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, lstatSync, realpathSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { spx, tmp, ROOT } from './helpers.mjs';
+import { spx, tmp, ROOT, git } from './helpers.mjs';
 
 const SKILL = join(ROOT, 'skills', 'sphaecricus');
 const same = (a, b) => realpathSync(a).toLowerCase() === realpathSync(b).toLowerCase();
@@ -71,4 +71,27 @@ test('AC-8: install removes dex-* links into Agentic Dev only, and never their t
   assert.deepEqual(readdirSync(claudeSkills).sort(), ['dex-other', 'dex-real', 'sphaecricus']);
   assert.deepEqual(readdirSync(geminiSkills).sort(), ['sphaecricus']);
   for (const p of [flow, tdd, other]) assert.ok(existsSync(join(p, 'SKILL.md')), `${p} was touched`);
+});
+
+const hooksPath = ({ gitConfig }) => {
+  try {
+    return git(tmp(), 'config', '--file', gitConfig, '--get', 'core.hooksPath');
+  } catch {
+    return '';
+  }
+};
+
+test('AC-9: install sets the global hooks path with forward slashes and proves it with a trial commit', () => {
+  const h = fakeHome();
+  const r = run('install', h);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^OK git hooks/m);
+  assert.equal(hooksPath(h), join(ROOT, 'git-hooks').replace(/\\/g, '/'));
+
+  const taken = fakeHome();
+  writeFileSync(taken.gitConfig, '[core]\n\thooksPath = C:/somewhere/else\n');
+  const refused = run('install', taken);
+  assert.equal(refused.code, 1, refused.out);
+  assert.match(refused.out, /Fix: /);
+  assert.equal(hooksPath(taken), 'C:/somewhere/else');
 });
