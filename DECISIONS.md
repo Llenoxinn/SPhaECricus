@@ -8,6 +8,7 @@ Why SPhaECricus works the way it does. Newest first. When an agent breaks a writ
 - **Skipped again: the cross-model spec check.** The approval question was cut off when the session ended, and the owner's next message was "continue". That was read as approval without the check, the same as v1a. Two specs in a row went without it. If it happens a third time, the spec phase should say how to run the check with one agent.
 - **Broken rule again: risky parts are split.** Claude wrote both the tests and the code for the guard and the installer.
 - **A guard that cannot decide stays silent.** Bad input or a crash gives no decision, so a guard bug cannot stop all agent work. The git hooks still stand behind it.
+- **Found after the build, by probing the guard with commands outside the spec's lists:** it refused `git config core.hooksPath`, which only reads, and let `--no-verify` through on `merge`, `rebase` and `am`. Both are now in AC-1. A list of examples in a criterion hides the cases nobody wrote down, so probe past the list before handing over.
 - **Install is proved, not assumed.** After setting `core.hooksPath` it makes a trial commit, and undoes the setting if the checks did not run. This is the 2026-12-15 lesson about the silent `/c/...` path, turned into code.
 
 ## 2026-12-20: v1a review fixes
