@@ -206,3 +206,21 @@ test('AC-13: uninstall takes away everything install added and leaves every file
   assert.equal(run('uninstall', taken).code, 0);
   assert.equal(hooksPath(taken), 'C:/somewhere/else');
 });
+
+test('AC-14: an agent folder that is missing is skipped with a line, and the rest is done', () => {
+  const noGemini = fakeHome({ gemini: false });
+  for (const cmd of ['install', 'uninstall']) {
+    const r = run(cmd, noGemini);
+    assert.equal(r.code, 0, `${cmd}:\n${r.out}`);
+    assert.match(r.out, /^skip Antigravity/m, cmd);
+    if (cmd === 'install') assert.ok(lstatSync(join(noGemini.home, '.claude', 'skills', 'sphaecricus')).isSymbolicLink());
+  }
+  assert.equal(existsSync(join(noGemini.home, '.gemini')), false, '.gemini was created');
+
+  const noClaude = fakeHome({ claude: false });
+  const r = run('install', noClaude);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^skip Claude Code/m);
+  assert.match(r.out, /^OK git hooks/m);
+  assert.equal(existsSync(join(noClaude.home, '.claude')), false, '.claude was created');
+});
