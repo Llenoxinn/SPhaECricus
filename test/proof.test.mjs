@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repo, write, git, spx, spec } from './helpers.mjs';
+import { join } from 'node:path';
+import { repo, write, git, spx, spec, tmp } from './helpers.mjs';
 
 function featureRepo(subjects) {
   const dir = repo();
@@ -50,4 +51,20 @@ test('AC-16: a Base shaped like a git option is refused, proves nothing and writ
   }
   assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith('injected')), []);
   assert.equal(existsSync(`${out}..HEAD`), false);
+});
+
+test('AC-17: proof reads the repo that holds the spec; a missing path fails cleanly', () => {
+  const dir = featureRepo(['test(AC-1): first', 'test(AC-2): second']);
+  const outside = spx(['proof', join(dir, 'docs', 'specs', 'f', 'spec.md')], { cwd: tmp() });
+  assert.equal(outside.code, 0, outside.out);
+  assert.match(outside.out, /^AC-2 [0-9a-f]{7,}/m);
+
+  const missing = join(dir, 'docs', 'specs', 'nope', 'spec.md');
+  for (const cmd of ['check-spec', 'proof']) {
+    const r = spx([cmd, missing], { cwd: dir });
+    assert.equal(r.code, 1, `${cmd}:\n${r.out}`);
+    assert.match(r.out, /cannot read/, cmd);
+    assert.match(r.out, /Fix: /, cmd);
+    assert.doesNotMatch(r.out, /^\s+at /m, `${cmd} printed a stack trace`);
+  }
 });
