@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
 import { repo, write, git, gitTry } from './helpers.mjs';
 
+const require = createRequire(import.meta.url);
 const TRACE = { ...process.env, SPHAECRICUS_TRACE: '1' };
 
 function commit(dir, message = 'chore: test', env = TRACE) {
@@ -10,9 +12,11 @@ function commit(dir, message = 'chore: test', env = TRACE) {
   return r;
 }
 
-function repoHook(dir, name, body) {
-  const gitDir = git(dir, 'rev-parse', '--git-common-dir');
-  write(join(dir, gitDir), `hooks/${name}`, `#!/bin/sh\n${body}\n`);
+function repoHook(dir, name, body, shebang = '#!/bin/sh\n') {
+  const { chmodSync } = require('node:fs');
+  const path = write(join(dir, git(dir, 'rev-parse', '--git-common-dir')), `hooks/${name}`, `${shebang}${body}\n`);
+  chmodSync(path, 0o755);
+  return path;
 }
 
 test('AC-9: SPhaECricus checks run first, then the repo hook, whose failure fails the commit', () => {
@@ -137,4 +141,31 @@ test('AC-14: commit-msg refuses test(AC-n) when the branch spec has no AC-n; ski
   git(plain, 'switch', '-q', '-c', 'feat/f');
   const skipped = gitTry(plain, ['commit', '-q', '--allow-empty', '-m', 'test(AC-7): no specs here']);
   assert.equal(skipped.code, 0, skipped.out);
+});
+
+test('AC-19: repo hooks run as git runs them: #! is honoured, no #! and folders are skipped', async () => {
+  const { existsSync, rmSync, mkdirSync } = await import('node:fs');
+  const dir = repo({ hooks: true });
+  const stage = (n) => {
+    write(dir, `f${n}.txt`, `${n}\n`);
+    git(dir, 'add', `f${n}.txt`);
+  };
+
+  const plain = repoHook(dir, 'pre-commit', 'echo ran > marker.txt', '');
+  stage(1);
+  const noShebang = commit(dir);
+  assert.equal(noShebang.code, 0, noShebang.out);
+  assert.equal(existsSync(join(dir, 'marker.txt')), false, 'a hook with no #! line was run');
+
+  repoHook(dir, 'pre-commit', 'console.error("node hook ran");', '#!/usr/bin/env node\n');
+  stage(2);
+  const node = commit(dir);
+  assert.equal(node.code, 0, node.out);
+  assert.match(node.out, /node hook ran/);
+
+  rmSync(plain);
+  mkdirSync(plain);
+  stage(3);
+  const folder = commit(dir);
+  assert.equal(folder.code, 0, folder.out);
 });
