@@ -167,13 +167,17 @@ function commitMsg({ args }) {
 
 const isZero = (sha) => /^0+$/.test(sha);
 
+// The remote's HEAD; for a push by URL, which has no remote name, origin's; else main.
 function defaultBranch(remote) {
-  try {
-    const ref = gitBuf(['symbolic-ref', `refs/remotes/${remote}/HEAD`]).toString('utf8').trim();
-    return ref.slice(`refs/remotes/${remote}/`.length);
-  } catch {
-    return 'main';
+  for (const name of new Set([remote, 'origin'])) {
+    try {
+      const ref = gitBuf(['symbolic-ref', `refs/remotes/${name}/HEAD`]).toString('utf8').trim();
+      return ref.slice(`refs/remotes/${name}/`.length);
+    } catch {
+      // no HEAD known for this remote
+    }
   }
+  return 'main';
 }
 
 function isAncestor(older, newer) {
