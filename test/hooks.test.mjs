@@ -42,6 +42,24 @@ test('AC-10: with sphaecricus.off no check runs, and the repo hook still runs', 
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /pre-commit checks ran/);
   assert.match(r.out, /repo hook ran/);
+
+  write(dir, 'CLAUDE.md', 'rules\n');
+  git(dir, 'add', '-f', 'CLAUDE.md');
+  const refusedNormally = commit(dir, 'update stuff');
+  assert.equal(refusedNormally.code, 0, refusedNormally.out);
+
+  const { tmp } = require('./helpers.mjs');
+  const bare = tmp();
+  git(bare, 'init', '-q', '--bare', '-b', 'main');
+  git(dir, 'remote', 'add', 'origin', bare);
+  repoHook(dir, 'pre-push', 'cat > pushed-refs.txt');
+  assert.equal(gitTry(dir, ['push', '-q', 'origin', 'main'], undefined, TRACE).code, 0);
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'chore: on main');
+  const toMain = gitTry(dir, ['push', '-q', 'origin', 'main'], undefined, TRACE);
+  assert.equal(toMain.code, 0, toMain.out);
+  assert.doesNotMatch(toMain.out, /pre-push checks ran/);
+  const { readFileSync } = require('node:fs');
+  assert.match(readFileSync(join(dir, 'pushed-refs.txt'), 'utf8'), /^refs\/heads\/main [0-9a-f]+ refs\/heads\/main /);
 });
 
 test('AC-11: pre-commit refuses agent files, .env, big binaries, home paths and secrets, never printing the secret', async () => {
