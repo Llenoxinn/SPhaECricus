@@ -8,6 +8,13 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SPX = join(ROOT, 'bin', 'spx.mjs');
 export const HOOKS = join(ROOT, 'git-hooks');
 
+// Every git the tests start, directly or through spx and the hooks, sees no global or
+// system config: a user's own core.hooksPath or core.autocrlf must not change a result.
+const emptyConfig = join(mkdtempSync(join(tmpdir(), 'spx-config-')), 'gitconfig');
+writeFileSync(emptyConfig, '');
+process.env.GIT_CONFIG_GLOBAL = emptyConfig;
+process.env.GIT_CONFIG_NOSYSTEM = '1';
+
 export function tmp() {
   return mkdtempSync(join(tmpdir(), 'spx-'));
 }
