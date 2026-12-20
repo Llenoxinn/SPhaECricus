@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { checkSpec } from '../lib/spec.mjs';
 import { proof } from '../lib/proof.mjs';
 
@@ -12,8 +13,19 @@ function report(problems) {
   }
 }
 
+function readSpec(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (e) {
+    report([{ where: path, message: `cannot read the spec (${e.code ?? e.message})`, fix: 'check the path; it is docs/specs/<feature>/spec.md in the repo.' }]);
+    return null;
+  }
+}
+
 function cmdCheckSpec(path) {
-  const { problems } = checkSpec(readFileSync(path, 'utf8'));
+  const text = readSpec(path);
+  if (text === null) return 1;
+  const { problems } = checkSpec(text);
   if (problems.length) {
     report(problems.map((p) => ({ ...p, where: `${path}:${p.line ?? 1}` })));
     return 1;
@@ -23,7 +35,9 @@ function cmdCheckSpec(path) {
 }
 
 function cmdProof(path) {
-  const r = proof(readFileSync(path, 'utf8'));
+  const text = readSpec(path);
+  if (text === null) return 1;
+  const r = proof(text, dirname(resolve(path)));
   if (r.error) {
     report([{ where: path, message: r.error, fix: r.fix }]);
     return 1;
