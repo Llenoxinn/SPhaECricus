@@ -37,11 +37,11 @@ Both exit 1 on a problem and print a `Fix:` line.
 
 | Hook | Refuses |
 |---|---|
-| `pre-commit` | Agent files, `.env` files, binaries over 1 MB, home folder paths, known secret shapes, an invalid staged spec |
+| `pre-commit` | Agent files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/devlog.md`, anything in `.claude/`, `.agents/`, `.remember/`, `.cursor/`, `.codex/`, `.gemini/`) in any letter case, `.env` files, binaries over 1 MB, home folder paths, known secret shapes, an invalid staged spec |
 | `commit-msg` | Subjects that are not Conventional Commits, AI co-author trailers, `test(AC-n)` for a criterion the spec lacks |
 | `pre-push` | Pushes to the default branch (except a new repo's first push), force-pushes |
 
-A repo's own `.git/hooks` still run afterwards. `git commit --no-verify` skips all of it.
+A repo's own `.git/hooks` still run afterwards, exactly where git would run them: on Windows a file that starts with `#!` or is a program, elsewhere an executable file. `git commit --no-verify` skips all of it.
 
 ## Install
 
@@ -68,6 +68,8 @@ Needs Node 20 or later and git. There are no dependencies. Tested on Windows onl
 
 - The `antialgorithm` skill, used for creative choices, refers to a `scripts/seed.py` that is missing from the installed copy. The grill phase skips that step.
 - The installed `review-security` skill starts a subagent type that Claude Code does not have, so it is not used here.
+- Only the 14 common client hooks are passed on to a repo's own `.git/hooks`. A repo hook for `reference-transaction`, `push-to-checkout`, `sendemail-validate` or `post-index-change` does not run while `core.hooksPath` points here.
+- The tests ignore your global git config, but git still reads `~/.config/git/ignore`, so tests that stage agent files use `git add -f`.
 
 ## Credits
 
