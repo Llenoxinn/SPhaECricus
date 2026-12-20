@@ -2,6 +2,14 @@
 
 Why SPhaECricus works the way it does. Newest first. When an agent breaks a written rule, add an entry with the evidence: a rule that keeps being broken becomes a check in `spx` or a hook.
 
+## 2026-12-20: v1b build
+
+- **Grill answers** (all the recommended option): the guard covers git safety only; install and uninstall are `spx` commands; only `dex-*` links into Agentic Dev are removed; the pointer goes in `~/.claude/CLAUDE.md`, and Antigravity gets a PreInvocation reminder because it documents no global rules file; v1b is stacked on v1a; `/sphaecricus init` is dropped.
+- **Skipped again: the cross-model spec check.** The approval question was cut off when the session ended, and the owner's next message was "continue". That was read as approval without the check, the same as v1a. Two specs in a row went without it. If it happens a third time, the spec phase should say how to run the check with one agent.
+- **Broken rule again: risky parts are split.** Claude wrote both the tests and the code for the guard and the installer.
+- **A guard that cannot decide stays silent.** Bad input or a crash gives no decision, so a guard bug cannot stop all agent work. The git hooks still stand behind it.
+- **Install is proved, not assumed.** After setting `core.hooksPath` it makes a trial commit, and undoes the setting if the checks did not run. This is the 2026-12-15 lesson about the silent `/c/...` path, turned into code.
+
 ## 2026-12-20: v1a review fixes
 
 - **Review findings joined the v1a spec as AC-16 to AC-27.** Why: `phases/review.md` sends accepted findings back as criteria, and `commit-msg` ties `test(AC-n)` on `feat/sphaecricus-v1a` to that spec. A second spec on the same branch could not have its own AC numbers. The 15 limit stays a rule for drafts.
