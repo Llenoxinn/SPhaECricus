@@ -127,3 +127,26 @@ test("AC-10: install adds one Claude PreToolUse guard group and keeps every othe
   assert.match(r.out, /Fix: /);
   assert.equal(readFileSync(bad, 'utf8'), '{ "oops": ');
 });
+
+test("AC-11: install sets the sphaecricus named hook for Antigravity and keeps Orca's", async () => {
+  const { readFileSync } = await import('node:fs');
+  const h = fakeHome();
+  const file = join(h.home, '.gemini', 'config', 'hooks.json');
+  const orca = { 'orca-status': { PreToolUse: [ORCA_GROUP], Stop: [{ type: 'command', command: 'C:/orca/stop.cmd' }] } };
+  writeJson(file, orca);
+  for (let i = 0; i < 2; i++) assert.equal(run('install', h).code, 0, `run ${i + 1}`);
+  const after = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual(after['orca-status'], orca['orca-status']);
+  const ours = after.sphaecricus;
+  assert.equal(ours.PreToolUse.length, 1);
+  assert.equal(ours.PreToolUse[0].matcher, 'run_command');
+  assert.match(ours.PreToolUse[0].hooks[0].command, /spx\.mjs" guard antigravity$/);
+  assert.equal(ours.PreInvocation.length, 1);
+  assert.match(ours.PreInvocation[0].command, /spx\.mjs" remind antigravity$/);
+
+  const broken = fakeHome();
+  const bad = join(broken.home, '.gemini', 'config', 'hooks.json');
+  writeFileSync(bad, 'nope');
+  assert.equal(run('install', broken).code, 1);
+  assert.equal(readFileSync(bad, 'utf8'), 'nope');
+});
