@@ -77,3 +77,18 @@ test('AC-3: the guard finds a git call after a chain, a new line, VAR=value, -C 
   ];
   for (const command of chained) assertDenied(claude(command), command);
 });
+
+test('AC-4: the Antigravity guard reads run_command and prints its deny decision; allowed commands print nothing', () => {
+  const antigravity = (CommandLine) =>
+    spx(['guard', 'antigravity'], {
+      input: JSON.stringify({ toolCall: { name: 'run_command', args: { CommandLine, Cwd: tmp() } }, stepIdx: 1, workspacePaths: [tmp()] }),
+    });
+  for (const command of DENIED) {
+    const r = antigravity(command);
+    assert.equal(r.code, 0, `${command}:\n${r.out}`);
+    const out = JSON.parse(r.out);
+    assert.equal(out.decision, 'deny', command);
+    assert.match(out.reason, /Fix: /, command);
+  }
+  for (const command of ALLOWED) assertNoDecision(antigravity(command), command);
+});
