@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spx, tmp } from './helpers.mjs';
+import { spx, tmp, repo, git } from './helpers.mjs';
 
 const claude = (command, cwd = tmp(), tool = 'Bash') =>
   spx(['guard', 'claude'], { input: JSON.stringify({ tool_name: tool, tool_input: { command }, cwd }) });
@@ -46,4 +46,22 @@ test('AC-1: the Claude guard denies git commands that skip or switch off the che
     for (const command of DENIED) assertDenied(claude(command, tmp(), tool), `${tool}: ${command}`);
     for (const command of ALLOWED) assertNoDecision(claude(command, tmp(), tool), `${tool}: ${command}`);
   }
+});
+
+test('AC-2: the guard denies an explicit push to the default branch, read from origin/HEAD in the payload cwd', () => {
+  const bare = tmp();
+  git(bare, 'init', '-q', '--bare', '-b', 'trunk');
+  const dir = repo();
+  git(dir, 'branch', '-m', 'trunk');
+  git(dir, 'remote', 'add', 'origin', bare);
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'chore: root');
+  git(dir, 'push', '-q', 'origin', 'trunk');
+  git(dir, 'remote', 'set-head', 'origin', 'trunk');
+  for (const command of ['git push origin trunk', 'git push -u origin HEAD:trunk', 'git push origin trunk:trunk']) {
+    const r = claude(command, dir);
+    assert.equal(r.code, 0, `${command}:\n${r.out}`);
+    assert.match(r.out, /"permissionDecision":"deny"/, command);
+    assert.match(r.out, /default branch/, command);
+  }
+  assertNoDecision(claude('git push origin main', dir), 'main is not the default branch here');
 });
